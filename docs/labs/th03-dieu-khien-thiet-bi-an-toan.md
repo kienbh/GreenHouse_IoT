@@ -31,7 +31,6 @@ Tuần 3 · Bật/tắt tải và kiểm tra điều kiện dừng · Môi trư�
 
 - [vidu3/](../../vidu3/) và [firmware/](../../firmware/) – trang `/ctrl`: máy bơm PWM với máy trạng thái DỪNG/CHẠY/LỖI, ngắt ngoài có chống dội, giả lập dội nút, thử "CPU bận", timer phần cứng so với `millis()`. Code trong `firmware/src/main.cpp`: `updateState()`, `pumpWrite()`, `ctrlFrom()`, `onButton()` (ISR), `simTask()`, `cpuBusyTest()`, `onTimer()`; hằng số trong `firmware/src/config.h` (`RUN_LIMIT_S`, `COOLDOWN_S`, `FAULT_HOLD_MS`, `PIN_BUTTON`, `TIMER_MS`).
 - Hướng dẫn thí nghiệm timer: [firmware/docs/huong-dan-timer-vs-millis.md](../../firmware/docs/huong-dan-timer-vs-millis.md).
-- Đề bài gốc dạng PDF (bản trước, cùng nội dung chính): [firmware/docs/TH03-de-bai_QQHXCo4.pdf](../../firmware/docs/TH03-de-bai_QQHXCo4.pdf).
 - Khác biệt chân giữa bo rev 1.0.1 và firmware bài lab (IN1 máy bơm, nút nhấn): [docs/wiring.md](../wiring.md#board-vs-firmware-differences-read-first).
 
 ## Kiến thức cần nắm
