@@ -1,5 +1,7 @@
 # Nhà kính IoT: mô phỏng 3D trên web (3D web demo)
 
+**Live:** https://kienbh.github.io/GreenHouse_IoT/
+
 Trang tĩnh (static site) gồm ba chế độ, chạy hoàn toàn trên trình duyệt, không cần máy chủ riêng:
 
 | Chế độ | Nội dung |
