@@ -57,4 +57,4 @@ Open http://localhost:3000, log in with an account from `app/data/accounts-app.l
 
 When the PC's IP changes (DHCP): rerun `mqtt_broker/tls/make-certs.sh`, update `MQTT_HOST` in `firmware/src/secrets.h`, restart broker and app, re-flash the ESP32. The CA stays the same.
 
-Next: [architecture.md](architecture.md) · [labs.md](labs.md) · [troubleshooting.md](troubleshooting.md)
+Next: [architecture.md](architecture.md) · [the 10 labs (10 bài thực hành)](labs/README.md) · [troubleshooting.md](troubleshooting.md)

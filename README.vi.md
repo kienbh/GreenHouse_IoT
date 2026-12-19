@@ -102,15 +102,17 @@ Thêm: [kiến trúc](docs/architecture.md) · [bảo mật (security)](docs/sec
 
 ## Bài lab
 
+**10 bài thực hành (10 labs)**, mỗi tuần một bài trên cùng nhà kính. Hướng dẫn từng bước: [docs/labs/](docs/labs/README.md).
+
 | | |
 |---|---|
-| Bài 1–3 | Điều khiển qua web trên ESP32, ghi dữ liệu, điều khiển bơm an toàn (`vidu3/`, `firmware/`) |
-| Bài 4–5 | MQTT, app Node.js, dashboard, bản sao số 3D, lưu SQLite |
-| Bài 6–7 | Lệnh có xác nhận, luật tự động |
-| Bài 8 | TLS, ACL, phân vai |
-| Bài 9–10 | Mất mạng và khôi phục, demo cuối kỳ |
+| [TH01](docs/labs/th01-doc-mach-va-ve-he-thong.md)–[TH03](docs/labs/th03-dieu-khien-thiet-bi-an-toan.md) | Đọc mạch và vẽ hệ thống, đọc và kiểm tra cảm biến, điều khiển bơm an toàn (`vidu3/`, `firmware/`) |
+| [TH04](docs/labs/th04-gui-du-lieu-qua-mqtt.md)–[TH05](docs/labs/th05-luu-va-phan-tich-du-lieu.md) | MQTT, app Node.js, dashboard, bản sao số 3D, lưu và phân tích dữ liệu SQLite |
+| [TH06](docs/labs/th06-giao-dien-giam-sat-dieu-khien.md)–[TH07](docs/labs/th07-luat-tu-dong.md) | Lệnh có xác nhận (ack), luật tự động (automation rule) |
+| [TH08](docs/labs/th08-phan-quyen-va-bao-ve-ket-noi.md) | TLS, ACL, phân vai (RBAC) |
+| [TH09](docs/labs/th09-mat-mang-va-khoi-phuc.md)–[TH10](docs/labs/th10-hoan-thien-va-bao-ve.md) | Mất mạng và khôi phục, hoàn thiện và bảo vệ trên nhà kính thật |
 
-Mục lục bài lab: [docs/labs.md](docs/labs.md). Báo cáo và kết quả thử Bài 6–10: [docs/BAI6-10.md](docs/BAI6-10.md), [docs/ket-qua](docs/ket-qua/).
+Hướng dẫn bài lab: [docs/labs/](docs/labs/README.md) (lộ trình 10 tuần, ma trận kỹ năng, cách nộp bài) · mục lục ngắn: [docs/labs.md](docs/labs.md). Báo cáo và kết quả thử Bài 6–10: [docs/BAI6-10.md](docs/BAI6-10.md), [docs/ket-qua](docs/ket-qua/).
 
 Công cụ thử Bài 6–9 (trong `app/`):
 

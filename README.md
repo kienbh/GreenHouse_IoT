@@ -91,15 +91,17 @@ More: [docs/architecture.md](docs/architecture.md) · [docs/security.md](docs/se
 
 ## Labs
 
+**10 labs (10 bài thực hành)**, one per week on the same greenhouse. Step-by-step guides (Vietnamese): [docs/labs/](docs/labs/README.md).
+
 | | |
 |---|---|
-| Bài 1–3 | ESP32 web control, data logging, safe pump control (`vidu3/`, `firmware/`) |
-| Bài 4–5 | MQTT, Node.js app, dashboard, 3D twin, SQLite storage |
-| Bài 6–7 | Acknowledged commands, automation rules |
-| Bài 8 | TLS, ACL, roles |
-| Bài 9–10 | Network loss and recovery, final demo |
+| [TH01](docs/labs/th01-doc-mach-va-ve-he-thong.md)–[TH03](docs/labs/th03-dieu-khien-thiet-bi-an-toan.md) | Reading the board and drawing the system, sensors and data logging, safe pump control (`vidu3/`, `firmware/`) |
+| [TH04](docs/labs/th04-gui-du-lieu-qua-mqtt.md)–[TH05](docs/labs/th05-luu-va-phan-tich-du-lieu.md) | MQTT, Node.js app, dashboard, 3D twin, SQLite storage and analysis |
+| [TH06](docs/labs/th06-giao-dien-giam-sat-dieu-khien.md)–[TH07](docs/labs/th07-luat-tu-dong.md) | Acknowledged commands, automation rules |
+| [TH08](docs/labs/th08-phan-quyen-va-bao-ve-ket-noi.md) | TLS, ACL, roles |
+| [TH09](docs/labs/th09-mat-mang-va-khoi-phuc.md)–[TH10](docs/labs/th10-hoan-thien-va-bao-ve.md) | Network loss and recovery, final demo on the real greenhouse |
 
-Curriculum index: [docs/labs.md](docs/labs.md). Reports and test results (Vietnamese): [docs/BAI6-10.md](docs/BAI6-10.md), [docs/ket-qua](docs/ket-qua/).
+Lab guides: [docs/labs/](docs/labs/README.md) (10-week route, skills matrix, how to submit) · short index: [docs/labs.md](docs/labs.md). Reports and test results (Vietnamese): [docs/BAI6-10.md](docs/BAI6-10.md), [docs/ket-qua](docs/ket-qua/).
 
 ## Repository layout
 
