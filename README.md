@@ -1,114 +1,159 @@
-# Nhà kính IoT – Bài 4–10: MQTT, dashboard, luật tự động, bảo mật, chịu lỗi
+# GreenHouse IoT – ESP32 + MQTT smart greenhouse for teaching
 
-Báo cáo và kết quả thử Bài 6–10: [docs/BAI6-10.md](docs/BAI6-10.md) · sơ đồ: [docs/uml/](docs/uml/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+[![CI](https://github.com/kienbh/GreenHouse_IoT/actions/workflows/ci.yml/badge.svg)](https://github.com/kienbh/GreenHouse_IoT/actions/workflows/ci.yml)
+[![Pages](https://github.com/kienbh/GreenHouse_IoT/actions/workflows/pages.yml/badge.svg)](https://kienbh.github.io/GreenHouse_IoT/)
 
-```
-ESP32 (firmware/) ──MQTTS 8883──► Mosquitto trên PC (mqtt_broker/) ◄──MQTTS── App (app/) ──► http://localhost:3000 · https://<IP>:3443
-```
+**Tiếng Việt: [README.vi.md](README.vi.md)**
 
-| Thư mục | Nội dung |
-|---|---|
-| `mqtt_broker/` | Cấu hình Mosquitto + script: `setup.sh` (cài, tạo tài khoản), `start.sh` (chạy broker), `sub.sh` / `pub.sh` (thử bằng dòng lệnh) |
-| `firmware/` | PlatformIO, kế thừa vidu3 (web /, /data, /ctrl giữ nguyên) + MQTT client. Thông tin WiFi/broker ở `src/secrets.h` |
-| `app/` | Node.js: nhận dữ liệu, ghi CSV `data/<thiết bị>/`, dashboard `/` và bản sao số 3D `/3d.html`. `sim.sh` giả lập 1 ESP32 |
-| `assess/` | Model gốc từ Meshy AI (81 MB). Bản nén cho web: `app/public/models/nhakinh.glb` (3.5 MB) |
-| `vidu3/` | Bản gốc Bài 1–3, không sửa |
+A small desktop greenhouse with an ESP32 controller, a secure MQTT backend, a web dashboard and a 3D digital twin. It is the hardware for the IoT labs 1–10 of the BCSE programme at Vietnam Japan University (VNU Hanoi): from blinking an LED to TLS, access control, automation rules and recovery after network loss.
 
-## Chạy (3 terminal)
+![Greenhouse CAD render](hardware/mechanical/greenhouse-render.jpg)
 
-```sh
-mqtt_broker/start.sh          # 1. broker, in ra IP của PC
-app/start.sh                  # 2. app, mở http://localhost:3000 rồi đăng nhập
-cd firmware && pio run -t upload -t monitor   # 3. nạp ESP32 (sửa src/secrets.h trước)
-```
+## Live 3D demo
 
-Lần đầu trên máy mới (Bài 8, không còn mật khẩu mặc định):
+**Open in the browser: https://kienbh.github.io/GreenHouse_IoT/** (no install, simulated data)
 
-```sh
-mqtt_broker/tls/make-certs.sh && mqtt_broker/tls/ca-header.sh   # CA nhóm + chứng chỉ server theo IP hiện tại
-mqtt_broker/setup.sh            # mật khẩu MQTT ngẫu nhiên -> accounts.local, app/.env, firmware/src/secrets.h
-cd app && node tools/user.js init   # 3 tài khoản dashboard: xem / van-hanh / quan-tri -> app/data/accounts-app.local
-```
-
-**IP của PC đổi** (DHCP): chạy lại `mqtt_broker/tls/make-certs.sh`, sửa `MQTT_HOST` trong `firmware/src/secrets.h`, khởi động lại broker + app, nạp lại ESP32. CA giữ nguyên.
-Điện thoại trong mạng LAN: mở `https://<IP>:3443/ca.crt`, cài và tin cậy chứng chỉ (iOS: Cài đặt → Cài đặt chung → Giới thiệu → Cài đặt tin cậy chứng nhận), rồi vào `https://<IP>:3443`.
-
-Chưa có board: chạy `app/sim.sh` thay cho bước 3.
-
-## Topic (T = `vju/nhakinh/esp32-01`)
-
-| Topic | Hướng | Nội dung |
+| Assembly (step by step) | Feature simulation | Digital twin |
 |---|---|---|
-| `T/status` | ESP32 → | `online` / `offline` (retained, `offline` do broker gửi nhờ Last Will) |
-| `T/telemetry` | ESP32 → | JSON mỗi 5 s: `t`, `h`, `code`, `ledR`, `ledG`, `ledArray`, `auto`, `th`, `pump{st,duty,out,lim,cd,el,cool,msg}`, `rssi`, `up` |
-| `T/event` | ESP32 → | JSON từng dòng nhật ký: `{"lv":"E","msg":"B3 FSM CHAY -> LOI: ..."}` |
-| `T/cmd` | → ESP32 | JSON, khóa giống `/api/set` và `/api/ctrl`: `{"ledR":1}` `{"ledArray":2}` `{"auto":1,"th":29}` `{"cmd":"start"}` `{"duty":60,"lim":20}`; dịch vụ thêm `cmd_id`, `src` (Bài 6–7). Khóa mới: `lock`, `period`, `testT`, `testFault`, `outage`+`mode` |
-| `T/ack` | ESP32 → | `{"cmd_id","status":"applied\|rejected\|duplicate","reason","state"}` gửi sau khi đã ghi đầu ra (Bài 6) |
+| ![3D assembly](web/media-shots/assembly.gif) | ![Features](web/media-shots/features-fan-pump.png) | ![Digital twin](web/media-shots/twin.png) |
+| ![Exploded view](web/media-shots/assembly-exploded.png) | ![Assembly step](web/media-shots/assembly-step.png) | ![Tomato plant growing](web/media-shots/features.gif) |
 
-Lệnh máy bơm vẫn đi qua máy trạng thái Bài 3: lệnh sai khi đang CHẠY → LỖI, hết `lim` giây tự dừng kể cả khi mất mạng.
+The 3D greenhouse in the app (`/3d.html`) uses a model generated with Meshy AI; the web simulator and `nhakinh-cad.glb` are built from our SolidWorks assembly ([hardware/mechanical](hardware/mechanical)).
 
-## Tài khoản (Bài 8)
+## Features
 
-- Broker (cổng 8883, TLS): `app` (dịch vụ, bên duy nhất được gửi lệnh), `viewer` (chỉ đọc), `esp32-01`, `sim-01`, `sleep-01` (mỗi node chỉ ghi nhánh của mình). Mật khẩu ngẫu nhiên trong `mqtt_broker/accounts.local`; quyền trong `mqtt_broker/acl`. Đổi: `mqtt_broker/setup.sh <tên> <mật khẩu>`.
-- Cổng 1883 không mã hóa chỉ còn cho bài tập nhóm `lab_nhom` (vô danh, nhánh `vju/iot/#`).
-- Dashboard: `xem` (viewer), `van-hanh` (operator), `quan-tri` (admin), mật khẩu trong `app/data/accounts-app.local`.
-- Kiểm thử phân quyền: trang đăng nhập liệt kê tài khoản, vai, quyền và nút "Dùng". Mật khẩu chỉ hiện khi `SHOW_TEST_PASSWORDS=1` trong `app/.env` **và** mở từ chính máy chạy app (qua mạng không bao giờ hiện). **Đặt `0` trước khi demo/nộp.** Thêm/đổi: `node app/tools/user.js add <tên> <viewer|operator|admin>`.
-- Thử lại bảng ca TLS/ACL: `mqtt_broker/test-acl.sh`.
+- **Sensing**: temperature and humidity (DHT11 read by an Arduino Uno, sent to the ESP32 over I2C), LCD 16x2 status.
+- **Actuators**: red/green LEDs (green = ventilation fan in the labs), LED array (on / off / blink), buzzer melodies, 12 V water pump with PWM.
+- **Safe pump control**: STOP / RUN / FAULT state machine, run limit and cool-down enforced on the ESP32 even without network.
+- **Works offline**: own Wi-Fi access point and local web pages (`/` control, `/data` logger, `/ctrl` pump).
+- **MQTT over TLS** to Mosquitto, per-device accounts and ACL, commands with `cmd_id` and acknowledgement.
+- **Automation rule**: ventilation on at 30 °C, off at 28 °C (hysteresis, stale-data checks, lease).
+- **Node.js app**: SQLite storage of every message, CSV, dashboard with roles (viewer / operator / admin), audit log, 3D digital twin.
+- **Recovery**: offline buffer with sequence numbers, outage tests, deep-sleep node, backup/restore.
+- **Simulation**: ESP32 simulator (`app/sim.sh`) and a browser simulator on GitHub Pages: 3D assembly, feature simulation, digital twin, a small tomato plant that grows, a PTC heater with a low-temperature rule and a monitoring camera view (heater rule and camera are simulation-only for now, see [status](#project-status)).
+- **Class mode**: 12 student groups publish to the same broker and appear live on a class dashboard (`lab_nhom/`).
 
-## Công cụ thử Bài 6–9 (trong `app/`)
+## Hardware overview
+
+| Part | Details |
+|---|---|
+| Controller | ESP32-DevKitC-32E + Arduino Uno R3 on one control board (rev 1.0.1) |
+| Power | 24 V adapter → 12.6 V / 3 A buck (battery charge path) → 5 V and 3.3 V rails; optional 3-cell Li-ion backup |
+| Drivers | 2 x A4950 DC motor drivers, 5 MOSFET channels (LED arrays, heater), RS485 |
+| Frame | 2020 aluminium extrusion, acrylic walls, opening roof, water tank, pump, 2 fans, heater, LED bar |
+
+[![ESP32 pin overview](docs/img/wiring-overview.png)](docs/wiring.md)
+
+Details: [electronics](hardware/electronics/README.md) · [wiring tables](docs/wiring.md) · [BOM](docs/bom.md) · [mechanical CAD (STEP)](hardware/mechanical/README.md)
+
+> Board rev 1.0.1 and the lab firmware differ on two pins (pump IN1, push button). Read [wiring.md](docs/wiring.md#board-vs-firmware-differences-read-first) before flashing.
+
+## Quick start
+
+**Without a board** (local stack + simulated ESP32, macOS/Linux, Node.js 22, Mosquitto 2):
 
 ```sh
-node tools/lab-tests.js bai6 sim-01        # vòng lệnh: hợp lệ, mất ack, sai quyền, lệnh trùng (esp32-01: thêm ALLOW_PUMP=1 để thử bơm thật)
-node tools/lab-tests.js bai7 esp32-01      # luật 30/28 °C bằng dữ liệu thử, khóa an toàn, tự động/thủ công
-node tools/outage-test.js esp32-01 20 wifi # mất mạng có chủ đích, đối chiếu theo seq; 90 wifi = vượt bộ đệm; 20 clean = ngắt chủ động
-node tools/seq-report.js esp32-01 2026-11-17T08:00:00Z
-node tools/backup.js backup && node tools/backup.js verify backups/<file>.sqlite
-npm test                                   # 20 test cách ly (broker giả, thư mục tạm)
+mqtt_broker/tls/make-certs.sh && mqtt_broker/tls/ca-header.sh   # own CA + server certificate
+mqtt_broker/setup.sh                                            # random MQTT passwords
+(cd app && npm ci && node tools/user.js init)                   # dashboard accounts
+mqtt_broker/start.sh      # terminal 1
+app/start.sh              # terminal 2 → http://localhost:3000
+app/sim.sh                # terminal 3: simulated ESP32 "sim-01"
 ```
 
-## Lỗi thường gặp
+**With the greenhouse**: same as above, then flash the Uno and the ESP32 instead of running `sim.sh`:
 
-- ESP32 báo `MQTT loi ket noi (state -2, TLS: ...)`: IP PC đã đổi (hay gặp nhất, xem mục đổi IP), chứng chỉ server không ghi IP đó, PC và ESP32 khác mạng, tường lửa macOS chặn cổng 8883, hoặc WiFi bật cách ly thiết bị (client isolation).
-- `state 5`: sai tài khoản/mật khẩu MQTT.
-
-## Bản sao số 3D (`http://localhost:3000/3d.html`)
-
-Three.js (cài trong `node_modules`, không cần internet) hiển thị model Meshy, trạng thái thật lấy từ MQTT:
-LED đỏ/xanh sáng, dải LED bật/nháy, vòng sáng máy bơm (xám DỪNG · xanh CHẠY · đỏ LỖI) và nước nhỏ giọt khi bơm chạy,
-nhãn nhiệt ẩm trên cảm biến. Mô hình 3D nằm trong khung nhỏ cạnh dashboard rộng hơn; bấm bộ phận hoặc nhãn chỉ xem thông tin. Gửi lệnh bằng các nút rõ ràng trong dashboard.
-
-Giao diện `/` và `/3d.html` dùng chung bố cục responsive: chỉ số, biểu đồ 30 phút, điều khiển, nhật ký và công cụ MQTT/JSON thu gọn. Khi đổi thiết bị, dữ liệu chưa có được xóa về `--`, không giữ số liệu của thiết bị trước. Điều khiển tạm khóa khi mất ứng dụng/broker, thiết bị không online hoặc telemetry quá 15 giây. Đây là bảo vệ ở giao diện, không thay thế xác thực hay kiểm tra lệnh ở server/firmware. Bình nước và độ ẩm đất 3D là mô phỏng, không phải cảm biến thực.
-
-Model là 1 khối liền nên các bộ phận tương tác được đặt chồng lên theo toạ độ trong bảng `SPOT` đầu file `3d.html`.
-Lệch thì Alt + bấm lên mô hình để lấy toạ độ (tự chép vào clipboard) rồi sửa số trong `SPOT`.
-
-Nén lại model khi xuất bản mới từ Meshy:
 ```sh
-npx @gltf-transform/cli optimize assess/<file>.glb app/public/models/nhakinh.glb \
-  --simplify-ratio 0.1 --texture-size 2048 --texture-compress webp --compress meshopt
+cd firmware/uno_dht && pio run -t upload
+cd ../ && pio run -t upload -t monitor        # secrets.h was written by setup.sh
 ```
 
-## Lưu MQTT vào SQLite
+Full guide: [docs/getting-started.md](docs/getting-started.md).
 
-App lưu **mỗi bản tin nhận được** thuộc 4 topic sẵn có:
-`vju/nhakinh/+/status`, `vju/nhakinh/+/telemetry`, `vju/nhakinh/+/event`, `vju/nhakinh/+/cmd`.
-Dấu `+` là tên thiết bị, ví dụ `esp32-01` hoặc `sim-01`; nếu đặt `MQTT_BASE` thì dùng tiền tố đó.
-Không đổi chu kỳ gửi, không loại bỏ giá trị lặp, không gộp mẫu và không tự xóa lịch sử.
-Lệnh `cmd` chỉ được quan sát để lưu, không được phát lại hoặc thực thi bởi bộ lưu trữ.
+## Architecture
 
-- File mặc định: `app/data/mqtt.sqlite` (file `-wal` / `-shm` cạnh đó là file phụ SQLite khi app chạy).
-- Bảng `mqtt_messages`: `id`, `received_at` (UTC ISO 8601, lúc app nhận), `topic`, `payload`, `qos`, `retain`, `dup`.
-- `payload` là BLOB để giữ nguyên byte nhận được, kể cả JSON sai. Khi xem nội dung chữ, dùng `CAST(payload AS TEXT)`.
-- CSV, dashboard và bản sao số 3D vẫn giữ nguyên. Không nhập ngược CSV cũ vào bảng MQTT vì CSV không còn đủ payload gốc.
-- Sau khi cập nhật, chạy `cd app && npm install --cache .npm-cache` rồi khởi động lại app bằng `./start.sh`.
-- Chạy kiểm thử cách ly: `cd app && npm test`. Kiểm thử dùng broker giả trên localhost và thư mục tạm, không gửi lệnh tới ESP32.
-- Có thể đặt `DATA_DIR` để đổi thư mục lưu cả SQLite và CSV (hữu ích khi kiểm thử).
+```
+ESP32 (firmware/) ──MQTTS 8883──► Mosquitto (mqtt_broker/) ◄──MQTTS── Node app (app/) ──► dashboard / 3D twin
+                                        ▲ MQTT 1883 (vju/iot/# only)                       http://localhost:3000
+                                  group kits (lab_nhom/)                                  https://<PC-IP>:3443
+```
 
-Xem bản tin mới nhất từ thư mục gốc dự án:
+| Topic (`T = vju/nhakinh/<device>`) | Direction | Content |
+|---|---|---|
+| `T/status` | device → | `online` / `offline` (retained, Last Will) |
+| `T/telemetry` | device → | JSON every 5 s: temperature, humidity, outputs, pump state, RSSI, uptime, seq |
+| `T/event` | device → | log lines |
+| `T/cmd` | app → device | JSON commands (`{"ledR":1}`, `{"cmd":"start"}`, ...) with `cmd_id` |
+| `T/ack` | device → | `applied` / `rejected` / `duplicate` + state |
+
+More: [docs/architecture.md](docs/architecture.md) · [docs/security.md](docs/security.md) · UML in [docs/uml](docs/uml/)
+
+## Labs
+
+| | |
+|---|---|
+| Bài 1–3 | ESP32 web control, data logging, safe pump control (`vidu3/`, `firmware/`) |
+| Bài 4–5 | MQTT, Node.js app, dashboard, 3D twin, SQLite storage |
+| Bài 6–7 | Acknowledged commands, automation rules |
+| Bài 8 | TLS, ACL, roles |
+| Bài 9–10 | Network loss and recovery, final demo |
+
+Curriculum index: [docs/labs.md](docs/labs.md). Reports and test results (Vietnamese): [docs/BAI6-10.md](docs/BAI6-10.md), [docs/ket-qua](docs/ket-qua/).
+
+## Repository layout
+
+| Folder | Content |
+|---|---|
+| `firmware/` | ESP32 firmware (PlatformIO); `firmware/uno_dht/` Uno DHT11 → I2C helper |
+| `firmware_sleep/` | Deep-sleep measurement node (Bài 9) |
+| `vidu3/` | Original Bài 1–3 example, kept unchanged |
+| `mqtt_broker/` | Mosquitto config, ACL, TLS scripts, account setup, test scripts |
+| `app/` | Node.js app: MQTT, SQLite, rules, dashboard, 3D twin, lab test tools, tests |
+| `lab_nhom/` | Group exercise: student sketch, class dashboard, Node-RED |
+| `web/` | Browser simulator deployed to GitHub Pages |
+| `hardware/` | Mechanical CAD (STEP, render) and electronics description |
+| `docs/` | Guides, wiring, BOM, labs, security, troubleshooting, UML, results |
+| `tools/` | Generators (wiring diagram) |
+
+## Data storage (SQLite)
+
+The app stores **every** message on `vju/nhakinh/+/{status,telemetry,event,cmd}` in `app/data/mqtt.sqlite`, table `mqtt_messages` (`id`, `received_at`, `topic`, `payload` BLOB, `qos`, `retain`, `dup`). Nothing is down-sampled or deleted. Telemetry is QoS 0, so messages sent while the app or broker is down are only recovered through the ESP32 offline buffer.
 
 ```sh
 sqlite3 -header -column app/data/mqtt.sqlite \
   'SELECT id, received_at, topic, CAST(payload AS TEXT) AS payload FROM mqtt_messages ORDER BY id DESC LIMIT 10;'
 ```
 
-SQLite chỉ lưu những gì app thực sự nhận được. Firmware hiện phát telemetry/event ở QoS 0, nên các bản tin phát trong lúc app/broker/mạng ngắt không được bảo đảm lưu bù. Tin retained nhận lại khi kết nối sẽ có hàng riêng và cờ `retain` để phân biệt. Đừng gửi mật khẩu, token hay bí mật cấu hình qua các topic này vì kho lưu giữ nguyên payload.
+## Project status
+
+| Area | Status |
+|---|---|
+| Firmware, broker, app, labs 1–10 | working, used in class (Nov 2026); 20 automated app tests |
+| Control board rev 1.0.1 | working; pump and button pins differ from the lab firmware (documented) |
+| 3D digital twin (app) | working with live MQTT data; water tank and soil moisture are simulated |
+| Web simulator (GitHub Pages) | assembly, features, digital twin with simulated data |
+| Heater rule (PTC heater on below a low temperature, with hysteresis) | **proposal** – shown in the web simulation; the board has the heater channel (Uno D13) but firmware/app do not use it yet |
+| Monitoring camera | **proposal** – shown in the web simulation only |
+| Tomato plant growth | simulation only (illustration) |
+| Rain sensor, servo, RS485, battery monitoring | on the board, not used by the labs yet |
+| Helper scripts | macOS (zsh, Homebrew); Linux/Windows need small changes |
+
+Roadmap: heater rule in `app/rules.js` + Uno firmware for D13, ESP32-CAM monitoring, soil-moisture sensor, Linux-friendly scripts.
+
+## Buy a board or kit
+
+The control board and a complete greenhouse kit are available for schools, clubs and makers. Contact (email only):
+
+- **Bùi Huy Kiên** — buihuykien1311@gmail.com
+- **Mr. Đức (MeanLab)** — meanlabvietnam@gmail.com
+
+## Credits
+
+- **Bùi Huy Kiên (kienbh) and BCSE students, Vietnam Japan University** – labs, firmware, app, documentation.
+- **Control board designed with Long Hung Tech Ltd.** (design files not included, see [THIRD_PARTY.md](THIRD_PARTY.md)).
+- 3D greenhouse model for the app generated with **Meshy AI**; CAD assembly in SolidWorks.
+
+## License
+
+Code, documentation and mechanical CAD: [MIT](LICENSE) © 2026 Bùi Huy Kiên and contributors. Third-party content and libraries: [THIRD_PARTY.md](THIRD_PARTY.md). Contributions: [CONTRIBUTING.md](CONTRIBUTING.md).

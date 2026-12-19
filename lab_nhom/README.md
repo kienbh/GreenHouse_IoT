@@ -27,7 +27,7 @@ SV chỉ cần biết **IP máy GV** và **cổng 1883**. So với code mẫu Ra
 
 | Code mẫu | Sửa thành (nhóm 01) |
 |---|---|
-| `mqtt_server = "YOUR_MQTT_BROKER_IP_ADDRESS"` | IP máy GV, ví dụ `"172.16.6.164"` |
+| `mqtt_server = "YOUR_MQTT_BROKER_IP_ADDRESS"` | IP máy GV, ví dụ `"192.168.1.10"` |
 | `client.connect("ESP8266Client")` | `client.connect("nhom01-esp32", "vju/iot/nhom01/status", 1, true, "offline")`: Client ID riêng + Last Will |
 | `esp32/temperature`, `esp32/humidity` | 1 gói JSON lên `vju/iot/nhom01` |
 | `esp32/output` (`on`/`off`) | `vju/iot/nhom01/output` (vẫn `on`/`off`) |

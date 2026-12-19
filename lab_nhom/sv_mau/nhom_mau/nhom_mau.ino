@@ -21,9 +21,9 @@
 #include <Adafruit_AHTX0.h>
 
 // ===== SỬA THEO LỚP =====
-const char *ssid = "VJU Office";
+const char *ssid = "TEN_WIFI_LOP";
 const char *password = "MAT_KHAU_WIFI";
-const char *mqtt_server = "IP_BROKER";       // IP giảng viên chiếu trên màn hình, ví dụ "172.16.6.164"
+const char *mqtt_server = "IP_BROKER";       // IP giảng viên chiếu trên màn hình, ví dụ "192.168.1.10"
 #define NHOM "nhom01"                         // nhom01 ... nhom12
 
 const char *TOPIC_DATA = "vju/iot/" NHOM;

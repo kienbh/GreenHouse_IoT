@@ -23,3 +23,17 @@ firmware_sleep/src/sleep_secrets.h
 # Mô hình CAD gốc 53 MB (bản cho web: app/public/models/nhakinh-cad.glb)
 *.STEP
 *.step
+
+# Secrets and runtime data (any folder)
+**/secrets.h
+**/sleep_secrets.h
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+accounts*.local
+*.local
+data/
+backups/
+mqtt_broker/tls/server.crt

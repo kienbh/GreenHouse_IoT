@@ -1,0 +1,76 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  firmware:
+    name: Firmware (PlatformIO)
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        project:
+          - firmware
+          - firmware/uno_dht
+          - firmware_sleep
+          - vidu3
+          - vidu3/uno_dht
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Cache PlatformIO
+        uses: actions/cache@v4
+        with:
+          path: ~/.platformio
+          key: pio-${{ runner.os }}-${{ hashFiles('**/platformio.ini') }}
+      - name: Install PlatformIO
+        run: pip install --upgrade platformio
+      - name: Create placeholder secrets from the examples
+        run: |
+          cp firmware/src/secrets.example.h firmware/src/secrets.h
+          cp firmware_sleep/src/sleep_secrets.example.h firmware_sleep/src/sleep_secrets.h
+          if [ -f vidu3/src/secrets.example.h ]; then cp vidu3/src/secrets.example.h vidu3/src/secrets.h; fi
+      - name: Build
+        working-directory: ${{ matrix.project }}
+        run: pio run
+
+  app:
+    name: App tests (Node.js)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - run: npm ci
+      - run: npm test
+
+  tools:
+    name: Tools smoke test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Wiring SVG generator
+        run: python3 tools/gen_wiring_svg.py /tmp/wiring.svg
+      - name: Lab dashboard syntax check
+        run: |
+          node --check lab_nhom/dashboard/server.js
+          node --check lab_nhom/dashboard/tools/sim_nhom.js

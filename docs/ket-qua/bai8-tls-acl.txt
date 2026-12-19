@@ -1,4 +1,4 @@
-Broker 172.16.51.164 · 2026-11-17 15:45:17 · mosquitto version 2.1.2
+Broker 192.168.1.10 · 2026-11-17 15:45:17 · mosquitto version 2.1.2
 | Ca thử                                           | Mong đợi   | Kết quả thực tế
 | ------                                           | --------   | ---------------
 | viewer, đúng mật khẩu, CA nhóm, TLS 8883         | kết nối    | KẾT NỐI OK

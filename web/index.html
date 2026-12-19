@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Nhà kính IoT · Mô phỏng 3D (Smart Greenhouse 3D demo)</title>
+<meta name="description" content="Mô phỏng lắp ráp, tính năng và bản sao số của nhà kính IoT mã nguồn mở (ESP32 + Arduino UNO).">
+<meta property="og:title" content="Nhà kính IoT · Mô phỏng 3D">
+<meta property="og:description" content="Lắp ráp 3D, mô phỏng tưới / quạt / sưởi / đèn LED, cây cà chua lớn dần và bản sao số qua MQTT.">
+<link rel="stylesheet" href="css/app.css">
+<script type="importmap">
+{ "imports": {
+  "three": "./vendor/three/three.module.min.js",
+  "three/addons/": "./vendor/three/addons/"
+} }
+</script>
+</head>
+<body>
+<header class="top">
+  <div class="brand"><span class="logo" aria-hidden="true">
+    <svg viewBox="0 0 24 24" width="22" height="22"><path d="M3 11 12 4l9 7v9H3z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M12 19c0-4 2-6 5-7-1 4-2 6-5 7zm0 0c0-3-1.5-4.5-4-5 .5 3 1.6 4.5 4 5z" fill="currentColor"/></svg></span>
+    <div><b>Nhà kính IoT</b><small>Smart Greenhouse · VJU BCSE</small></div></div>
+  <nav class="tabs" role="tablist">
+    <button role="tab" data-mode="assembly" aria-selected="true">Lắp ráp <i>(Assembly)</i></button>
+    <button role="tab" data-mode="features" aria-selected="false">Tính năng <i>(Features)</i></button>
+    <button role="tab" data-mode="twin" aria-selected="false">Bản sao số <i>(Digital twin)</i></button>
+  </nav>
+</header>
+
+<main class="stage">
+  <div id="view" class="view">
+    <div id="tags"></div>
+    <div id="loading" class="loading"><div class="spin"></div><span id="loadTxt">Đang tải mô hình CAD…</span></div>
+    <div id="pickCard" class="pick" hidden><b id="pickName"></b><span id="pickDesc"></span><small id="pickStep"></small></div>
+    <div id="hud" class="hud" hidden>
+      <div class="clock"><span id="hudDay">Ngày 0</span><b id="hudTime">06:00</b><span id="hudWx">Nắng</span></div>
+    </div>
+    <button id="pip" class="pip" hidden aria-label="Camera giám sát, bấm để phóng to">
+      <span class="pip-head"><span class="rec"></span>REC · CAM-01 <i>giám sát (monitoring)</i><span id="pipTs" class="ts"></span></span>
+      <span id="pipBoxes"></span>
+      <span id="pipStats" class="pip-stats"></span>
+    </button>
+    <div class="viewbar">
+      <button data-cam="front" title="Mặt trước (front)">Trước</button>
+      <button data-cam="iso" title="Góc 3/4 (isometric)">3/4</button>
+      <button data-cam="top" title="Từ trên (top)">Trên</button>
+      <button data-cam="side" title="Bên phải (side)">Bên</button>
+      <label class="chk"><input type="checkbox" id="optGlass" checked> Vách trong suốt <i>(clear panels)</i></label>
+    </div>
+  </div>
+
+  <aside class="panel" id="panel">
+    <!-- ===== Lắp ráp ===== -->
+    <section data-pane="assembly">
+      <h2>Lắp ráp <i>(assembly)</i></h2>
+      <div class="card">
+        <label class="row"><span>Tách rời <i>(exploded view)</i></span><output id="explodeOut">0%</output></label>
+        <input type="range" id="explode" min="0" max="100" value="0">
+      </div>
+      <div class="card">
+        <div class="steps-head"><b id="stepTitle">Tổng thể</b><span id="stepNo">0/8</span></div>
+        <p id="stepCap" class="cap"></p>
+        <div class="btns">
+          <button id="prevStep">◀ Trước <i>(prev)</i></button>
+          <button id="playSteps" class="primary">▶ Chạy <i>(play)</i></button>
+          <button id="nextStep">Sau <i>(next)</i> ▶</button>
+        </div>
+        <ol id="stepList" class="steplist"></ol>
+      </div>
+      <div class="card small">
+        <p>Bấm vào một chi tiết để xem tên. Kéo để xoay, cuộn / chụm hai ngón để phóng to.</p>
+        <label class="chk"><input type="checkbox" id="optCadPlant" checked> Cây trong bản CAD <i>(CAD plants)</i>, bỏ chọn để xem cây cà chua</label>
+      </div>
+    </section>
+
+    <!-- ===== Tính năng ===== -->
+    <section data-pane="features" hidden>
+      <h2>Mô phỏng tính năng <i>(features)</i></h2>
+      <div class="scen">
+        <button data-scen="hot">☀ Ngày nắng nóng <i>(hot day)</i></button>
+        <button data-scen="cold">❄ Đêm lạnh <i>(cold night)</i></button>
+        <button data-scen="dry">💧 Đất khô <i>(dry soil)</i></button>
+        <button data-scen="grow">🍅 Time-lapse 30 ngày <i>(30-day grow)</i></button>
+      </div>
+      <div class="card">
+        <div class="grid2">
+          <label>Giờ trong ngày <i>(time of day)</i><input type="range" id="hour" min="0" max="23.99" step="0.05" value="6"><output id="hourOut">06:00</output></label>
+          <label>Thời tiết <i>(weather)</i><select id="weather"></select></label>
+          <label>Tốc độ <i>(sim speed)</i><select id="speed">
+            <option value="1">×1 (thời gian thực)</option><option value="60" selected>×60 (1 s = 1 phút)</option>
+            <option value="600">×600 (1 s = 10 phút)</option><option value="3600">×3600 (1 s = 1 giờ)</option><option value="86400">×86400 (1 s = 1 ngày)</option></select></label>
+          <label>Chế độ <i>(mode)</i><select id="ctlMode"><option value="auto">Tự động (auto)</option><option value="manual">Thủ công (manual)</option></select></label>
+        </div>
+        <div class="btns"><button id="pause">❚❚ Tạm dừng <i>(pause)</i></button><button id="refill">Đổ đầy bình <i>(refill tank)</i></button><button id="resetSim">Đặt lại <i>(reset)</i></button></div>
+      </div>
+      <div class="card status" id="statusFeat"></div>
+      <div class="card">
+        <div class="legend" id="legend"></div>
+        <canvas id="chart" class="chart"></canvas>
+      </div>
+      <div class="card">
+        <h3>Cảm biến <i>(sensors)</i>: kéo để đặt giá trị</h3>
+        <div id="sliders"></div>
+      </div>
+      <div class="card">
+        <h3>Cây cà chua <i>(tomato plant)</i></h3>
+        <label class="row"><span>Tuổi cây <i>(plant age)</i></span><output id="ageOut">8 ngày</output></label>
+        <input type="range" id="age" min="0" max="34" step="0.1" value="8">
+        <p class="cap" id="plantTxt"></p>
+      </div>
+      <div class="card manual" id="manualCard">
+        <h3>Điều khiển thủ công <i>(manual control)</i></h3>
+        <div class="toggles">
+          <button data-man="fan">Quạt <i>(fan)</i></button><button data-man="pump">Bơm <i>(pump)</i></button>
+          <button data-man="heater">Sưởi <i>(heater)</i></button><button data-man="ledArray">Đèn LED <i>(grow light)</i></button>
+        </div>
+      </div>
+      <div class="card"><h3>Nhật ký <i>(event log)</i></h3><ul id="logFeat" class="log"></ul></div>
+      <div class="card small rules">
+        <b>Luật tự động <i>(automatic rules)</i></b>
+        <ul>
+          <li>Quạt: bật khi t ≥ 30 °C, tắt khi t ≤ 28 °C, tối thiểu 10 s giữa 2 lệnh (giống <code>app/rules.js</code>). LED xanh = quạt.</li>
+          <li>Máy bơm: máy trạng thái DỪNG/CHẠY/LỖI, chạy tối đa 15 s, nghỉ 10 s, lỗi khi bình cạn (như firmware).</li>
+          <li>Sưởi <em>(đề xuất)</em>: bật khi t ≤ 18 °C, tắt khi t ≥ 20 °C, quạt chạy chậm để đối lưu.</li>
+          <li>Tưới <em>(đề xuất)</em>: đất &lt; 35 % thì tưới, ≥ 55 % thì dừng. Đèn LED <em>(đề xuất)</em>: 6h–20h khi ánh sáng &lt; 40 %.</li>
+          <li>Cảnh báo: t ≥ 38 °C, t ≤ 10 °C, bình &lt; 15 % hoặc bơm lỗi thì LED đỏ + buzzer.</li>
+        </ul>
+        <p>Mô hình nhiệt / ẩm / tăng trưởng là mô phỏng giáo dục đơn giản, không phải số đo thật.</p>
+      </div>
+    </section>
+
+    <!-- ===== Bản sao số ===== -->
+    <section data-pane="twin" hidden>
+      <h2>Bản sao số <i>(digital twin)</i></h2>
+      <div class="card">
+        <label>Nguồn dữ liệu <i>(data source)</i>
+          <select id="src"><option value="sim">Bộ mô phỏng tích hợp (built-in simulator)</option><option value="mqtt">MQTT broker qua WebSocket</option></select></label>
+        <form id="mqttForm" class="mqtt" hidden autocomplete="off">
+          <label>URL WebSocket <i>(ws:// hoặc wss://)</i><input id="mUrl" placeholder="wss://broker.example:8884/mqtt" spellcheck="false"></label>
+          <label>Tiền tố topic <i>(topic prefix)</i><input id="mPrefix" value="vju/nhakinh/esp32-01" spellcheck="false"></label>
+          <div class="grid2">
+            <label>Tên đăng nhập <i>(username)</i><input id="mUser" autocomplete="off" spellcheck="false"></label>
+            <label>Mật khẩu <i>(password)</i><input id="mPass" type="password" autocomplete="new-password"></label>
+          </div>
+          <p class="small">Thông tin chỉ dùng trong phiên này, không được lưu. Trang https chỉ kết nối được wss://.</p>
+          <div class="btns"><button type="submit" class="primary" id="mConnect">Kết nối <i>(connect)</i></button><button type="button" id="mDisconnect">Ngắt <i>(disconnect)</i></button></div>
+        </form>
+        <div class="conn"><span id="connDot" class="dot"></span><span id="connTxt">—</span></div>
+      </div>
+      <div class="card status" id="statusTwin"></div>
+      <div class="card">
+        <h3>Gửi lệnh <i>(commands)</i> → <code id="cmdTopic">…/cmd</code></h3>
+        <div class="toggles">
+          <button data-cmd='{"ledG":1}'>Quạt BẬT <i>(ledG=1)</i></button><button data-cmd='{"ledG":0}'>Quạt TẮT</button>
+          <button data-cmd='{"pump":1}'>Bơm CHẠY <i>(pump=1)</i></button><button data-cmd='{"pump":0}'>Bơm DỪNG</button>
+          <button data-cmd='{"ledArray":1}'>LED bật</button><button data-cmd='{"ledArray":2}'>LED nháy</button>
+          <button data-cmd='{"ledArray":0}'>LED tắt</button><button data-cmd='{"ledR":1}'>LED đỏ</button>
+          <button data-cmd='{"heater":1}'>Sưởi BẬT* </button><button data-cmd='{"heater":0}'>Sưởi TẮT*</button>
+          <button data-cmd='{"lock":1}'>Khóa an toàn <i>(lock)</i></button><button data-cmd='{"lock":0}'>Mở khóa</button>
+          <button data-cmd='{"mode":"auto"}' data-simonly="1">Về tự động <i>(auto)</i></button>
+        </div>
+        <p class="small">* <code>heater</code> là khóa lệnh đề xuất, firmware hiện tại chưa xử lý. Lệnh dùng cùng khóa JSON với topic <code>cmd</code> của firmware (<code>ledR, ledG, ledArray, pump, lock</code>).</p>
+        <ul id="ackList" class="log"></ul>
+      </div>
+      <div class="card"><h3>Telemetry mới nhất</h3><pre id="teleJson" class="json">—</pre></div>
+      <div class="card"><h3>Nhật ký <i>(events)</i></h3><ul id="logTwin" class="log"></ul></div>
+    </section>
+    <footer class="credits">Mô hình CAD © các tác giả dự án Nhà kính IoT (VJU BCSE). Mã nguồn: giấy phép MIT. Three.js (MIT), MQTT.js (MIT).</footer>
+  </aside>
+</main>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

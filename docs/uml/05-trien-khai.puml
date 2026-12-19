@@ -7,7 +7,7 @@ skinparam ArrowColor #374151
 skinparam noteBackgroundColor #F8FAFC
 skinparam noteBorderColor #94A3B8
 title DD | Triển khai – PC giảng viên/nhóm, esp32-01, trình duyệt
-node "PC macOS (IP DHCP, hiện 172.16.51.164)" as PC {
+node "PC macOS (IP DHCP, hiện 192.168.1.10)" as PC {
   component "Mosquitto 2.1\n:8883 TLS (passwd + acl)\n:1883 chỉ vju/iot/# (lab nhóm)" as B
   component "app Node 20 (server.js)\nHTTP 127.0.0.1:3000\nHTTPS 0.0.0.0:3443" as App
   database "app/data/mqtt.sqlite\nmqtt_messages · commands · audit\nrule_log · settings" as DB
